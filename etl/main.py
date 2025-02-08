@@ -15,7 +15,7 @@ if __name__ == "__main__":
     load_dotenv()
 
     POSTGRES_DSN = {
-        "dbname": os.getenv("POSTGRES_DB"),
+        "dbname": os.getenv("POSTGRES_NAME"),
         "user": os.getenv("POSTGRES_USER"),
         "password": os.getenv("POSTGRES_PASSWORD"),
         "host": os.getenv("POSTGRES_HOST"),
@@ -27,8 +27,8 @@ if __name__ == "__main__":
 
     MOVIES_QUERY = """
         SELECT id, imdb_rating, genres, title, description, directors, actors, writers
-        FROM movies
-        WHERE id > %s
+        FROM public.movies
+        WHERE imdb_rating > %s
         ORDER BY id ASC;
     """
 

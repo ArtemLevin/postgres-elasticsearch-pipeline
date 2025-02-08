@@ -1,25 +1,63 @@
 version: "3.8"
+
 services:
   postgres:
+    image: postgres:15
     container_name: postgres_db
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_NAME: ${POSTGRES_NAME}
+      POSTGRES_DB: ${POSTGRES_NAME}
     ports:
       - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - my_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:7.17.10
+    image: elasticsearch:8.6.2
+    container_name: elasticsearch
     environment:
       discovery.type: single-node
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
     ports:
       - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - my_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   etl:
     build: .
+    container_name: etl_service
     depends_on:
-      - postgres
-      - elasticsearch
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
     env_file:
       - .env
+    networks:
+      - my_network
+    volumes:
+      - ./logs:/app/logs
+    command: ["python", "main.py"]
+
+networks:
+  my_network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  elasticsearch_data:
