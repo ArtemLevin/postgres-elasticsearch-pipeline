@@ -1,30 +1,42 @@
 import json
-import os
 import random
 import uuid
-
 import psycopg2
-
-from dotenv import load_dotenv
-from faker import Faker
-from pydantic import BaseModel, Field
+import logging
+from pydantic import BaseModel, BaseSettings, Field
 from typing import List
+from faker import Faker
 
-
-# Загрузка переменных окружения из .env
-load_dotenv()
-
-# Конфигурация подключения к базе данных из .env
-DB_NAME = os.getenv("POSTGRES_NAME")
-DB_USER = os.getenv("POSTGRES_USER")
-DB_PASSWORD = os.getenv("POSTGRES_PASSWORD")
-DB_HOST = os.getenv("POSTGRES_HOST")
-DB_PORT = os.getenv("POSTGRES_PORT")
 
 # Инициализация Faker
 fake = Faker()
 
+# Настройка логирования
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger(__name__)
 
+
+# Настройки приложения
+class Settings(BaseSettings):
+    """Настройки подключения к базе данных."""
+    db_name: str
+    db_user: str
+    db_password: str
+    db_host: str
+    db_port: int
+
+    class Config:
+        env_file = ".env"  # Указываем файл с переменными окружения
+
+
+# Создаем объект настроек
+settings = Settings()
+
+
+# Модели данных
 class Genre(BaseModel):
     id: str
     name: str
@@ -88,11 +100,11 @@ def insert_movies_to_db(movie_count: int):
     try:
         # Подключение к PostgreSQL
         conn = psycopg2.connect(
-            dbname=DB_NAME,
-            user=DB_USER,
-            password=DB_PASSWORD,
-            host=DB_HOST,
-            port=DB_PORT,
+            dbname=settings.db_name,
+            user=settings.db_user,
+            password=settings.db_password,
+            host=settings.db_host,
+            port=settings.db_port,
         )
         cursor = conn.cursor()
 
@@ -119,9 +131,9 @@ def insert_movies_to_db(movie_count: int):
                 ),
             )
         conn.commit()
-        print(f"{movie_count} фильмов успешно добавлено в базу данных.")
+        logger.info(f"{movie_count} фильмов успешно добавлено в базу данных.")
     except Exception as e:
-        print(f"Ошибка при вставке данных: {e}")
+        logger.error(f"Ошибка при вставке данных: {e}")
     finally:
         cursor.close()
         conn.close()
@@ -130,4 +142,6 @@ def insert_movies_to_db(movie_count: int):
 if __name__ == "__main__":
     # Укажите количество фильмов для генерации
     NUMBER_OF_MOVIES = 50
+    logger.info(f"Начало генерации и записи {NUMBER_OF_MOVIES} фильмов в базу данных.")
     insert_movies_to_db(NUMBER_OF_MOVIES)
+    logger.info("Процесс завершен.")

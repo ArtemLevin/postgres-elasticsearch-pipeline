@@ -1,16 +1,26 @@
 import psycopg2
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
-from dotenv import load_dotenv
-import os
+from pydantic import BaseSettings
+import logging
 
-load_dotenv()
+# Настройка логирования
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
 
-# Параметры подключения к PostgreSQL
-DB_NAME = os.getenv("POSTGRES_NAME")
-DB_USER = os.getenv("POSTGRES_USER")
-DB_PASSWORD = os.getenv("POSTGRES_PASSWORD")
-DB_HOST = os.getenv("POSTGRES_HOST")
-DB_PORT = os.getenv("POSTGRES_PORT")
+# Класс для управления настройками через Pydantic
+class Settings(BaseSettings):
+    POSTGRES_NAME: str
+    POSTGRES_USER: str
+    POSTGRES_PASSWORD: str
+    POSTGRES_HOST: str
+    POSTGRES_PORT: int
+
+    class Config:
+        env_file = ".env"  # Указываем путь к файлу с переменными окружения
+
 
 # SQL-запрос для создания таблицы
 CREATE_TABLE_SQL = """
@@ -29,23 +39,27 @@ CREATE TABLE IF NOT EXISTS movies (
 
 def create_database_and_table():
     """Создаёт базу данных и таблицу movies."""
+    settings = Settings()  # Загружаем настройки из .env
+
     try:
         # Подключаемся к PostgreSQL
         conn = psycopg2.connect(
             dbname="postgres",
-            user=DB_USER,
-            password=DB_PASSWORD,
-            host=DB_HOST,
-            port=DB_PORT
+            user=settings.POSTGRES_USER,
+            password=settings.POSTGRES_PASSWORD,
+            host=settings.POSTGRES_HOST,
+            port=settings.POSTGRES_PORT
         )
         conn.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)  # Для создания базы данных
         cursor = conn.cursor()
 
         # Создаём базу данных, если её нет
-        cursor.execute(f"CREATE DATABASE {DB_NAME};")
-        print(f"База данных {DB_NAME} успешно создана.")
+        cursor.execute(f"CREATE DATABASE {settings.POSTGRES_NAME};")
+        logger.info(f"База данных {settings.POSTGRES_NAME} успешно создана.")
     except psycopg2.errors.DuplicateDatabase:
-        print(f"База данных {DB_NAME} уже существует.")
+        logger.warning(f"База данных {settings.POSTGRES_NAME} уже существует.")
+    except Exception as e:
+        logger.error(f"Ошибка при создании базы данных: {e}")
     finally:
         cursor.close()
         conn.close()
@@ -53,16 +67,20 @@ def create_database_and_table():
     # Подключаемся к созданной базе данных и создаём таблицу
     try:
         conn = psycopg2.connect(
-            dbname=DB_NAME, user=DB_USER, password=DB_PASSWORD, host=DB_HOST, port=DB_PORT
+            dbname=settings.POSTGRES_NAME,
+            user=settings.POSTGRES_USER,
+            password=settings.POSTGRES_PASSWORD,
+            host=settings.POSTGRES_HOST,
+            port=settings.POSTGRES_PORT
         )
         cursor = conn.cursor()
 
         # Выполняем SQL-запрос для создания таблицы
         cursor.execute(CREATE_TABLE_SQL)
         conn.commit()
-        print("Таблица movies успешно создана.")
+        logger.info("Таблица movies успешно создана.")
     except Exception as e:
-        print(f"Ошибка при создании таблицы: {e}")
+        logger.error(f"Ошибка при создании таблицы: {e}")
     finally:
         cursor.close()
         conn.close()
