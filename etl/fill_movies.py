@@ -3,10 +3,10 @@ import random
 import uuid
 import psycopg2
 import logging
-from pydantic import BaseModel, BaseSettings, Field
+from pydantic import BaseModel, Field
 from typing import List
 from faker import Faker
-
+from settings import settings  # Импортируем настройки из модуля settings
 
 # Инициализация Faker
 fake = Faker()
@@ -17,23 +17,6 @@ logging.basicConfig(
     format="%(asctime)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
-
-
-# Настройки приложения
-class Settings(BaseSettings):
-    """Настройки подключения к базе данных."""
-    db_name: str
-    db_user: str
-    db_password: str
-    db_host: str
-    db_port: int
-
-    class Config:
-        env_file = ".env"  # Указываем файл с переменными окружения
-
-
-# Создаем объект настроек
-settings = Settings()
 
 
 # Модели данных
@@ -100,11 +83,11 @@ def insert_movies_to_db(movie_count: int):
     try:
         # Подключение к PostgreSQL
         conn = psycopg2.connect(
-            dbname=settings.db_name,
-            user=settings.db_user,
-            password=settings.db_password,
-            host=settings.db_host,
-            port=settings.db_port,
+            dbname=settings.postgres_name,
+            user=settings.postgres_user,
+            password=settings.postgres_password,
+            host=settings.postgres_host,
+            port=settings.postgres_port,
         )
         cursor = conn.cursor()
 
